@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101216">
+  <title>codebox | 온라인 코드 실행기</title>
+  <link rel="icon" href="./src/box.svg">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <header>
+    <h1><img src="./src/box.svg" width="34" height="36" alt="">codebox</h1>
+    <div id="tools">
+      <button id="theme" data-icon="sun" aria-label="라이트 모드"></button>
+      <button id="settings" data-icon="gear" aria-label="설정"></button>
+      <i class="divider"></i>
+      <button id="share" class="outlined" data-icon="share">공유</button>
+      <button id="run" data-icon="play"><span>실행</span><kbd>Ctrl ↵</kbd></button>
+    </div>
+    <div id="selectors">
+      <label class="select"><span id="badge"></span><select id="lang" aria-label="언어"></select><span data-icon="down"></span></label>
+      <label class="select" id="compiler"><select id="standard" aria-label="컴파일러 및 표준"></select><span data-icon="down"></span></label>
+    </div>
+  </header>
+  <main>
+    <section id="source">
+      <div class="bar">
+        <h2 id="tab"><span data-icon="code"></span><span id="filename"></span></h2>
+        <div class="actions">
+          <button id="reset" data-icon="reset" aria-label="예제 코드로 초기화"></button>
+          <button id="download" data-icon="download" aria-label="소스 파일 다운로드"></button>
+          <button id="copy" data-icon="copy" aria-label="코드 복사"></button>
+          <i class="divider"></i>
+          <button id="expand" data-icon="expand" aria-label="편집기 확대"></button>
+        </div>
+      </div>
+      <div id="editor"></div>
+      <div id="position"><span id="cursor"></span><span id="indent"></span><span>UTF-8</span></div>
+    </section>
+    <div class="split" id="vertical" role="separator" tabindex="0" aria-orientation="vertical" aria-label="편집기 너비"></div>
+    <div id="io">
+      <section id="input">
+        <div class="bar">
+          <h2><span data-icon="input"></span>표준 입력 <small>stdin</small></h2>
+          <div class="actions">
+            <button id="clearInput" data-icon="trash" aria-label="입력 지우기"></button>
+            <button id="fold" data-icon="up" aria-label="입력 접기" aria-expanded="true"></button>
+          </div>
+        </div>
+        <textarea id="stdin" aria-label="표준 입력" placeholder="프로그램에 전달할 값을 입력하세요" spellcheck="false" autocapitalize="off"></textarea>
+      </section>
+      <div class="split" id="horizontal" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="입력 높이"></div>
+      <section id="output">
+        <div class="bar">
+          <h2><span data-icon="terminal"></span>실행 결과</h2>
+          <div class="actions">
+            <button id="copyOut" data-icon="copy" aria-label="결과 복사" disabled></button>
+            <button id="clearOut" data-icon="trash" aria-label="결과 지우기" disabled></button>
+          </div>
+        </div>
+        <div id="empty">
+          <svg id="idleBox" viewBox="0 0 180 124" fill="none" stroke-linejoin="round" aria-hidden="true">
+            <g stroke="#668481" stroke-width="1.5" stroke-linecap="round">
+              <path d="M28 41h7m-3.5-3.5v7M141 26h6m-3-3v6M146 83h9m-4.5-4.5v9M44 89h4m-2-2v4"/>
+              <path stroke-dasharray="2 5" d="M41 67 19 79l46 25m70-45 30 16-43 25M44 34l26-14m39 0 17 9"/>
+            </g>
+            <g stroke="currentColor" stroke-width="1.6">
+              <path fill="currentColor" fill-opacity=".1" d="m90 24 38 21-38 21-38-21z"/>
+              <path fill="currentColor" fill-opacity=".16" d="M52 45v43l38 21V66z"/>
+              <path fill="currentColor" fill-opacity=".06" d="M128 45v43l-38 21V66z"/>
+              <path d="m70 35 39 21v12l7-4v-12L78 31" fill="currentColor" fill-opacity=".27"/>
+              <path d="m63 66-5 3 5 8m14-3 6 9-6 2m-5-16-4 14" stroke-width="2.5" stroke-linecap="round"/>
+              <path d="m98 94 8-4m-8 0 14-8" opacity=".55"/>
+              <path d="M52 18h8m-4-4v8m72 75h6m-3-3v6M26 58h2m101-15h2M105 9h2" stroke-linecap="round"/>
+            </g>
+          </svg>
+          <p>코드를 실행하면 결과가 여기에 표시됩니다</p>
+          <div class="hint"><kbd>Ctrl</kbd><span>+</span><kbd>Enter</kbd></div>
+        </div>
+        <div id="busy" hidden><span class="spinner"></span><span id="progress"></span></div>
+        <pre id="log" tabindex="0" hidden></pre>
+        <div id="result" role="status" hidden></div>
+      </section>
+    </div>
+  </main>
+  <footer>
+    <span id="status" role="status">브라우저에서 실행</span>
+    <button id="keys" data-icon="keys">단축키</button>
+  </footer>
+  <dialog id="dialog" aria-labelledby="title">
+    <div class="bar"><h2 id="title"></h2><button id="close" data-icon="close" aria-label="닫기"></button></div>
+    <div id="content"></div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>
