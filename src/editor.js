@@ -21,7 +21,8 @@ const syntax = HighlightStyle.define([
   { tag: [t.operator], color: 'var(--cyan)' },
   { tag: t.comment, color: 'var(--muted)', fontStyle: 'italic' },
 ])
-const preferences = ({ indent, wrap, theme }) => [
+const preferences = ({ indent, wrap, theme, numbers }) => [
+  numbers ? [lineNumbers(), highlightActiveLineGutter()] : [],
   indentUnit.of(' '.repeat(indent)), EditorState.tabSize.of(indent),
   wrap ? EditorView.lineWrapping : [],
   EditorView.darkTheme.of(theme === 'dark'),
@@ -33,7 +34,7 @@ export function createEditor(parent, lang, doc, settings, changed) {
   return new EditorView({
     parent, doc,
     extensions: [
-      language[lang](), lineNumbers(), highlightActiveLine(), highlightActiveLineGutter(),
+      language[lang](), highlightActiveLine(),
       history(), drawSelection(), bracketMatching(), indentOnInput(), closeBrackets(),
       highlightSelectionMatches(), prefs.of(preferences(settings)), syntaxHighlighting(syntax),
       EditorView.contentAttributes.of({ 'aria-label': '소스 코드', spellcheck: 'false' }),

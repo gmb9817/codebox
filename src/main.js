@@ -1,6 +1,7 @@
 import './style.css'
 import { icon } from './icons.js'
 import { examples, sampleInput } from './examples.js'
+import { compileFlags } from './compiler.js'
 import { createEditor, configure } from './editor.js'
 import { deflateSync, inflateSync, strToU8, strFromU8 } from 'fflate'
 
@@ -31,7 +32,7 @@ $('close').onclick = () => $('dialog').close()
 $('dialog').onclick = e => { if (e.target === $('dialog')) $('dialog').close() }
 
 const settings = {
-  theme: 'dark', indent: 4, size: 15,
+  theme: 'light', indent: 4, size: 14, numbers: true,
   wrap: matchMedia('(max-width: 820px)').matches,
   ...read('settings'),
 }
@@ -64,8 +65,24 @@ for (const lang of new Set(Object.values(group))) preload(lang)
 
 const isLanguage = key => Object.hasOwn(examples, key)
 for (const [key, item] of Object.entries(examples)) $('lang').add(new Option(item.name, key))
+function options() {
+  if (!examples[lang].standards) return {}
+  return {
+    standard: $('standard').value,
+    warnings: $('warnings').checked,
+    optimize: $('optimize').checked,
+    strict: $('strict').checked,
+  }
+}
+function updateCommand() {
+  $('strict').disabled = !$('warnings').checked
+  if ($('strict').disabled) $('strict').checked = false
+  const driver = { cpp: 'clang++', c: 'clang', py: 'python3', js: 'qjs', ts: 'TypeScript → QuickJS' }[lang]
+  const args = examples[lang].standards ? ['--target=wasm32-wasi', ...compileFlags(options())] : []
+  $('command').textContent = [driver, ...args, $('filename').textContent].join(' ')
+}
 function snapshot() {
-  return { lang, code: view.state.doc.toString(), input: $('stdin').value, standard: $('standard').value }
+  return { lang, code: view.state.doc.toString(), input: $('stdin').value, ...options() }
 }
 function persist() {
   if (!shared) save(lang, snapshot())
@@ -83,8 +100,11 @@ function load(key, data = read(key)) {
   const { name, engine, standards, code } = examples[key]
   if (!shared) save('language', lang)
   $('lang').value = lang
-  $('badge').textContent = { cpp: 'C⁺⁺', c: 'C', py: 'Py', js: 'JS', ts: 'TS' }[lang]
-  $('badge').className = lang
+  $('compilerLabel').textContent = standards ? '컴파일러' : '실행 환경'
+  $('compilerOptions').hidden = !standards
+  $('warnings').checked = data?.warnings ?? true
+  $('optimize').checked = data?.optimize ?? false
+  $('strict').checked = data?.strict ?? false
   const standard = $('standard')
   standard.replaceChildren()
   if (standards) {
@@ -96,15 +116,26 @@ function load(key, data = read(key)) {
   standard.disabled = !standards
   $('filename').textContent = 'main.' + lang
   $('stdin').value = data?.input ?? sampleInput
+  updateInputLines()
+  updateCommand()
   view = createEditor($('editor'), lang, data?.code ?? code, settings, updateCursor)
   updateCursor()
   clearOutput()
 }
 $('lang').onchange = () => { shared = false; removeShare(); load($('lang').value) }
-$('standard').onchange = persist
-$('stdin').oninput = persist
+for (const id of ['standard', 'warnings', 'optimize', 'strict']) {
+  $(id).onchange = () => { updateCommand(); persist() }
+}
+function updateInputLines() {
+  const count = $('stdin').value.split('\n').length
+  $('inputLines').textContent = Array.from({ length: count }, (_, i) => i + 1).join('\n')
+  $('inputLines').scrollTop = $('stdin').scrollTop
+}
+$('stdin').onscroll = () => { $('inputLines').scrollTop = $('stdin').scrollTop }
+$('stdin').oninput = () => { updateInputLines(); persist() }
 $('clearInput').onclick = () => {
   $('stdin').value = ''
+  updateInputLines()
   $('stdin').focus()
   persist()
 }
@@ -136,6 +167,7 @@ async function copy(text) {
   }
 }
 $('copy').onclick = () => copy(snapshot().code)
+$('copyCommand').onclick = () => copy($('command').textContent)
 $('copyOut').onclick = () => copy($('log').textContent)
 $('share').onclick = () => {
   const bytes = strToU8(JSON.stringify(snapshot()))
@@ -180,7 +212,7 @@ $('clearOut').onclick = clearOutput
 function runButton(busy) {
   $('run').classList.toggle('stop', busy)
   $('run').querySelector('span').textContent = busy ? '중지' : '실행'
-  $('run').querySelector('kbd').textContent = busy ? 'Esc' : mod + ' ↵'
+  $('run').querySelector('kbd').textContent = busy ? 'Esc' : mod + ' + Enter'
   icon($('run'), busy ? 'stop' : 'play')
 }
 function finish(output = '', exitCode = 1, ms) {
@@ -211,7 +243,8 @@ function run() {
   $('empty').hidden = true
   $('busy').hidden = false
   $('progress').textContent = examples[lang].engine + ' 준비 중'
-  if (matchMedia('(max-width: 740px)').matches) $('output').scrollIntoView({ block: 'center' })
+  $('controls').scrollIntoView({ block: 'nearest' })
+  $('output').scrollIntoView({ block: 'nearest' })
   runButton(true)
   timeout(120)
   try {
@@ -236,6 +269,9 @@ function applySettings() {
   document.documentElement.dataset.theme = settings.theme
   document.documentElement.style.setProperty('--size', settings.size + 'px')
   $('indent').textContent = '공백 ' + settings.indent + '칸'
+  $('numbers').checked = settings.numbers
+  $('lineWrap').checked = settings.wrap
+  $('inputLines').hidden = !settings.numbers
   const dark = settings.theme === 'dark'
   icon($('theme'), dark ? 'sun' : 'moon', dark ? '라이트 모드' : '다크 모드')
   if (view) configure(view, settings)
@@ -245,6 +281,17 @@ $('theme').onclick = () => {
   applySettings()
   save('settings', settings)
 }
+$('numbers').onchange = $('lineWrap').onchange = () => {
+  settings.numbers = $('numbers').checked
+  settings.wrap = $('lineWrap').checked
+  applySettings()
+  save('settings', settings)
+}
+$('toggleOptions').onclick = () => {
+  const visible = $('options').classList.toggle('visible')
+  $('toggleOptions').setAttribute('aria-expanded', String(visible))
+}
+$('editorSettings').onclick = () => $('settings').click()
 $('settings').onclick = () => {
   dialog('편집기 설정', [
     '<label>글자 크기<select id="size">' + [12,13,14,15,16,17,18,20,22,24].map(n => '<option value="' + n + '">' + n + ' px</option>').join('') + '</select></label>',
@@ -286,7 +333,7 @@ $('expand').onclick = () => {
 $('fold').onclick = () => {
   const folded = $('io').classList.toggle('folded')
   $('fold').setAttribute('aria-expanded', String(!folded))
-  icon($('fold'), folded ? 'down' : 'up', folded ? '입력 펼치기' : '입력 접기')
+  icon($('fold'), folded ? 'left' : 'right', folded ? '입력 펼치기' : '입력 접기')
 }
 function splitter(id, property, initial, min, max) {
   const node = $(id)
@@ -314,8 +361,8 @@ function splitter(id, property, initial, min, max) {
     e.preventDefault()
   }
 }
-splitter('vertical', '--left', 60, 38, 70)
-splitter('horizontal', '--top', 34, 20, 65)
-if (mac) document.querySelector('.hint kbd').textContent = mod
+splitter('vertical', '--left', 76, 45, 85)
+splitter('horizontal', '--top', 70, 35, 85)
+runButton(false)
 applySettings()
 openPage()

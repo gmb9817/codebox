@@ -1,3 +1,5 @@
+import { compileFlags } from './compiler.js'
+
 const limit = 128 * 1024
 let output = ''
 let started
@@ -25,13 +27,13 @@ async function prepareClang(base) {
   return data => clang(data, tools, CLANG_DRIVER_DEFAULT_ARGS, compilerDiagnostics)
 }
 
-async function clang({ lang, code, input, standard }, tools, flags, diagnosticsFor) {
+async function clang({ lang, code, input, ...options }, tools, flags, diagnosticsFor) {
   start('컴파일 중')
   const { result, raw, error } = await tools.captureCompilerOutput(() =>
     tools.runtime.compileArtifact(code, {
       language: lang === 'cpp' ? 'CPP' : 'C',
       fileName: 'main.' + lang,
-      compileArgs: [...flags, '-std=' + standard],
+      compileArgs: [...flags, ...compileFlags(options)],
     }))
   const diagnostics = diagnosticsFor(raw)
   if (diagnostics.length) write(diagnostics.join('\n') + '\n')
