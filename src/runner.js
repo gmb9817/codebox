@@ -2,6 +2,7 @@ import { compileFlags } from './compiler.js'
 
 const limit = 128 * 1024
 let output = ''
+let warningLength = 0
 let started
 function write(text) {
   if (output.length + text.length > limit) {
@@ -41,6 +42,8 @@ async function clang({ lang, code, input, ...options }, tools, flags, diagnostic
     if (!output) throw error
     return null
   }
+  // Successful Clang diagnostics precede all program output, including stderr.
+  warningLength = output.length
   postMessage({ type: 'running' })
   const run = await tools.execute(result, {
     args: [], stdout: write, stderr: write,
@@ -161,7 +164,7 @@ self.onmessage = async ({ data }) => {
     }
     const run = await prepared
     const exitCode = await run(data)
-    postMessage({ type: 'result', output, exitCode, ms: Math.round(performance.now() - started) })
+    postMessage({ type: 'result', output, warningLength, exitCode, ms: Math.round(performance.now() - started) })
   } catch (err) {
     postMessage({ type: 'error', text: output + (err.message || String(err)) })
   }

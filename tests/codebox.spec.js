@@ -133,6 +133,23 @@ test('sharing never auto-runs or replaces a draft', async ({ page }) => {
   await expect(page.locator('.cm-content')).toContainText('while (true)')
 })
 
+test('compiler warnings include source and caret without coloring stdout', async ({ page }) => {
+  await edit(page, '#include <cstdio>\nint main() {\n  int unused;\n  puts("warning: <output>");\n}')
+  await execute(page)
+  await expect(page.locator('#result')).toContainText('exit 0')
+  const warnings = page.locator('#log .warnings')
+  await expect(warnings).toContainText('warning: unused variable')
+  await expect(warnings).toContainText('int unused;')
+  await expect(warnings).toContainText('^')
+  await expect(warnings).toHaveCSS('color', 'rgb(255, 98, 81)')
+  await expect(warnings).not.toContainText('<output>')
+  expect(await page.locator('#log').textContent()).toBe(await warnings.textContent() + 'warning: <output>\n')
+  await page.click('#codeTools')
+  await page.click('#settings')
+  await page.selectOption('#theme', 'light')
+  await expect(warnings).toHaveCSS('color', 'rgb(188, 50, 38)')
+})
+
 test('compiler options match the preview and change diagnostics', async ({ page }) => {
   await page.selectOption('#lang', 'c')
   await page.check('#strict')

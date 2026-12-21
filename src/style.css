@@ -8,6 +8,7 @@
   --accent:#a3b5c9; --active:#292c31; --selection:#365a80;
   --field:#25272b; --border:#3c3f45; --label:#b7bcc4; --option:#d0d3d8;
   --button:#b5c7dc; --button-text:#1c2735; --danger:#ff9da4;
+  --warning:#ff6251;
   --pink:#e0a5bd; --green:#b2ccaa; --blue:#a6c4e3; --cyan:#9fc6cf;
   --orange:#e9b995; --purple:#cab3e1;
   --mono:Jet,Consolas,'Malgun Gothic',monospace;
@@ -20,6 +21,7 @@
   --accent:#405e82; --active:#eff5fb; --selection:#aed1f8;
   --field:#fff; --border:#c5ccd4; --label:#435062; --option:#38475b;
   --button:#3e5c80; --button-text:white; --danger:#ae3046;
+  --warning:#bc3226;
   --pink:#a31e57; --green:#267140; --blue:#0c57a6; --cyan:#08547d;
   --orange:#a0440c; --purple:#7044af;
 }
@@ -132,6 +134,7 @@ section{min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hid
 #idleBox{width:154px;height:108px;flex:0 1 auto;min-height:0;color:#91a4b9;opacity:.87}
 #result{display:flex;align-items:center;color:var(--accent);font:12px var(--mono);white-space:pre-wrap}
 .error #result,.error #log{color:var(--danger)}
+#log .warnings{color:var(--warning)}
 .spinner{height:25px;width:25px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 

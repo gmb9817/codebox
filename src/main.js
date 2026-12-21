@@ -226,14 +226,20 @@ function runButton(busy) {
   $('run').querySelector('span').textContent = busy ? '중지' : '실행'
   icon($('run'), busy ? 'stop' : 'play')
 }
-function finish(output = '', exitCode = 1, ms) {
+function finish(output = '', exitCode = 1, ms, warningLength = 0) {
   worker?.terminate()
   worker = null
   clearTimeout(timer)
   runButton(false)
   $('busy').hidden = true
   $('log').hidden = $('result').hidden = false
-  $('log').textContent = output
+  $('log').textContent = output.slice(warningLength)
+  if (warningLength) {
+    const warnings = document.createElement('span')
+    warnings.className = 'warnings'
+    warnings.textContent = output.slice(0, warningLength)
+    $('log').prepend(warnings)
+  }
   $('log').scrollTop = 0
   $('clearOut').disabled = false
   $('copyOut').disabled = !output
@@ -267,7 +273,7 @@ function run() {
         case 'start': $('progress').textContent = data.label; timeout(15); break
         case 'running': $('progress').textContent = '실행 중'; timeout(15); break
         case 'error': finish(data.text); break
-        case 'result': finish(data.output, data.exitCode, data.ms); break
+        case 'result': finish(data.output, data.exitCode, data.ms, data.warningLength); break
       }
     }
     worker.postMessage(snapshot())
