@@ -3,6 +3,7 @@ import { icon } from './icons.js'
 import { examples, sampleInput } from './examples.js'
 import { compileFlags } from './compiler.js'
 import { createEditor, configure } from './editor.js'
+import { createInputs } from './inputs.js'
 import { deflateSync, inflateSync, strToU8, strFromU8 } from 'fflate'
 
 const $ = id => document.getElementById(id)
@@ -17,11 +18,17 @@ function save(key, value) {
   catch { $('status').textContent = '브라우저에 저장할 수 없습니다' }
 }
 let toastTimer
-function toast(message) {
+function toast(message, undo) {
   $('toast').hidden = false
   $('toast').textContent = message
+  if (undo) {
+    const button = document.createElement('button')
+    button.textContent = '실행 취소'
+    button.onclick = () => { $('toast').hidden = true; undo() }
+    $('toast').append(button)
+  }
   clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => $('toast').hidden = true, 2400)
+  toastTimer = setTimeout(() => $('toast').hidden = true, undo ? 5500 : 2400)
 }
 function dialog(title, html) {
   $('title').textContent = title
@@ -42,6 +49,7 @@ const settings = {
   theme: read('appearance') ?? 'dark',
 }
 let lang, view, worker, timer, shared
+const inputs = createInputs({ persist, run, copy, toast })
 const warm = new Map()
 const group = { cpp: 'cpp', c: 'cpp', py: 'py', js: 'ts', ts: 'ts' }
 
@@ -51,7 +59,7 @@ function prepare(lang) {
   return runner
 }
 
-// Each worker runs at most one program and is then discarded, even on cancellation.
+// A worker is discarded after one batch of inputs, even on cancellation.
 function preload(lang) {
   let runner
   try { runner = prepare(lang) }
@@ -87,7 +95,7 @@ function updateCommand() {
   $('command').textContent = [driver, ...args, 'main.' + lang].join(' ')
 }
 function snapshot() {
-  return { lang, code: view.state.doc.toString(), input: $('stdin').value, ...options() }
+  return { lang, code: view.state.doc.toString(), ...inputs.snapshot(), ...options() }
 }
 function persist() {
   if (!shared) save(lang, { ...snapshot(), draft: true })
@@ -96,7 +104,12 @@ function updateCursor(changed = false) {
   const pos = view.state.selection.main.head
   const line = view.state.doc.lineAt(pos)
   $('cursor').textContent = 'Ln ' + line.number + ', Col ' + (pos - line.from + 1)
-  if (changed) persist()
+  if (changed) sourceChanged()
+}
+function sourceChanged() {
+  if (worker) stop()
+  if (inputs.hasResults) inputs.clear()
+  persist()
 }
 function savedDraft(key) {
   const data = read(key)
@@ -130,29 +143,23 @@ function load(key, data = savedDraft(key)) {
     }
     if ([...standard.options].some(o => o.value === data?.standard)) standard.value = data.standard
   }
-  $('stdin').value = data?.input ?? ''
+  $('toast').hidden = true
+  inputs.load(data)
   updateCommand()
   view = createEditor($('editor'), lang, data?.code ?? '', settings, updateCursor)
   updateCursor()
-  clearOutput()
 }
 $('lang').onchange = () => { shared = false; removeShare(); load($('lang').value) }
 for (const id of ['standard', 'warnings', 'optimize', 'strict']) {
-  $(id).onchange = () => { updateCommand(); persist() }
-}
-$('stdin').oninput = persist
-$('clearInput').onclick = () => {
-  $('stdin').value = ''
-  $('stdin').focus()
-  persist()
+  $(id).onchange = () => { updateCommand(); sourceChanged() }
 }
 $('reset').onclick = () => {
   function loadExample() {
     load(lang, { ...options(), code: examples[lang].code, input: sampleInput })
     persist()
   }
-  if (!view.state.doc.length && !$('stdin').value) return loadExample()
-  dialog('예제 불러오기', '<p>현재 코드와 표준 입력을 예제로 바꿀까요?</p><button class="primary" id="confirm">예제 불러오기</button>')
+  if (!view.state.doc.length && !inputs.multiple && !$('stdin').value) return loadExample()
+  dialog('예제 불러오기', '<p>현재 코드와 모든 표준 입력을 예제로 바꿀까요?</p><button class="primary" id="confirm">예제 불러오기</button>')
   $('confirm').onclick = () => { loadExample(); $('dialog').close() }
 }
 function download() {
@@ -180,12 +187,11 @@ async function copy(text) {
 }
 $('copy').onclick = () => copy(snapshot().code)
 $('copyCommand').onclick = () => copy($('command').textContent)
-$('copyOut').onclick = () => copy($('log').textContent)
 $('share').onclick = () => {
   const bytes = strToU8(JSON.stringify(snapshot()))
   if (bytes.length > 64000) return toast('공유할 코드와 입력을 64KB 이하로 줄여 주세요')
   const url = location.href.split('#')[0] + '#v1=' + btoa(String.fromCharCode(...deflateSync(bytes)))
-  dialog('코드 공유', '<p>링크를 가진 사람은 코드와 표준 입력을 볼 수 있습니다. 비밀번호나 개인 정보가 없는지 확인하세요.</p><input id="url" aria-label="공유 링크" readonly><button id="linkCopy" class="primary">링크 복사</button>')
+  dialog('코드 공유', '<p>링크를 가진 사람은 코드와 모든 입력 탭을 볼 수 있습니다. 비밀번호나 개인 정보가 없는지 확인하세요.</p><input id="url" aria-label="공유 링크" readonly><button id="linkCopy" class="primary">링크 복사</button>')
   $('url').value = url
   $('url').onclick = () => $('url').select()
   $('linkCopy').onclick = () => copy(url)
@@ -202,6 +208,7 @@ function openPage() {
       const compressed = Uint8Array.from(atob(location.hash.slice(4)), c => c.charCodeAt(0))
       const state = JSON.parse(strFromU8(inflateSync(compressed, { out: new Uint8Array(64001) })))
       if (!isLanguage(state.lang) || typeof state.code !== 'string' || typeof state.input !== 'string') throw Error()
+      if (state.moreInputs != null && (!Array.isArray(state.moreInputs) || !state.moreInputs.every(s => typeof s === 'string'))) throw Error()
       shared = true
       load(state.lang, state)
       $('status').textContent = '공유 코드 · 자동 저장 꺼짐'
@@ -214,72 +221,65 @@ function openPage() {
 }
 window.addEventListener('hashchange', openPage)
 
-function clearOutput() {
-  $('empty').hidden = false
-  $('log').textContent = ''
-  $('log').hidden = $('result').hidden = $('busy').hidden = true
-  $('copyOut').disabled = $('clearOut').disabled = true
-}
-$('clearOut').onclick = clearOutput
-function runButton(busy) {
-  $('run').classList.toggle('stop', busy)
-  $('run').querySelector('span').textContent = busy ? '중지' : '실행'
-  icon($('run'), busy ? 'stop' : 'play')
-}
-function finish(output = '', exitCode = 1, ms, warningLength = 0) {
+let queue = []
+function disposeWorker() {
   worker?.terminate()
   worker = null
   clearTimeout(timer)
-  runButton(false)
-  $('busy').hidden = true
-  $('log').hidden = $('result').hidden = false
-  $('log').textContent = output.slice(warningLength)
-  if (warningLength) {
-    const warnings = document.createElement('span')
-    warnings.className = 'warnings'
-    warnings.textContent = output.slice(0, warningLength)
-    $('log').prepend(warnings)
-  }
-  $('log').scrollTop = 0
-  $('clearOut').disabled = false
-  $('copyOut').disabled = !output
-  const ok = exitCode === 0
-  $('output').classList.toggle('error', !ok)
-  $('result').textContent = (ok ? '실행 완료' : exitCode === null ? '컴파일 오류' : ms != null ? '실행 오류' : '실행 중단') +
-    (ms != null ? '   ·   ' + ms + ' ms' + (exitCode == null ? '' : '   ·   exit ' + exitCode) : '')
 }
-function timeout(seconds) {
+function finish(result, abort = false) {
   clearTimeout(timer)
-  timer = setTimeout(() => finish('제한 시간(' + seconds + '초)을 초과했습니다.'), seconds * 1000)
+  queue.shift().result = result
+  if (result.exitCode === null) {
+    // All pending inputs use the same program and therefore the same compiler error.
+    for (const item of queue) item.result = result
+    queue = []
+  }
+  if (!abort && queue.length) return next()
+  queue = []
+  disposeWorker()
+  inputs.running(null)
 }
-function stop() { finish('실행을 중지했습니다.') }
-function run() {
+function fail(output, abort = false) {
+  disposeWorker()
+  finish({ output, exitCode: 1 }, abort)
+}
+function timeout(seconds, abort = false) {
+  clearTimeout(timer)
+  timer = setTimeout(() => fail('제한 시간(' + seconds + '초)을 초과했습니다.', abort), seconds * 1000)
+}
+function stop() { fail('실행을 중지했습니다.', true) }
+function run(only = false) {
   if (worker) return stop()
-  clearOutput()
+  $('toast').hidden = true
+  queue = inputs.start(only)
   if (document.body.classList.contains('expanded')) $('expand').click()
-  $('empty').hidden = true
-  $('busy').hidden = false
-  $('progress').textContent = examples[lang].engine + ' 준비 중'
+  next()
   $('output').scrollIntoView({ block: 'nearest' })
-  runButton(true)
-  timeout(120)
+}
+function next() {
+  inputs.running(queue[0], worker ? '실행 중' : examples[lang].engine + ' 준비 중')
+  timeout(worker ? 15 : 120, !worker)
   try {
-    worker = warm.get(group[lang]) ?? prepare(lang)
+    worker ??= warm.get(group[lang]) ?? prepare(lang)
     warm.delete(group[lang])
-    worker.onerror = e => finish(e.message || '실행 환경을 불러오지 못했습니다. 새로고침 후 다시 시도하세요.')
-    worker.onmessage = ({ data }) => {
+    worker.onerror = e => {
+      if (e.target === worker) fail(e.message || '실행 환경을 불러오지 못했습니다. 새로고침 후 다시 시도하세요.', true)
+    }
+    worker.onmessage = ({ data, target }) => {
+      if (target !== worker) return
       switch (data.type) {
-        case 'progress': $('progress').textContent = 'Clang 준비 중 ' + data.percent + '%'; break
-        case 'start': $('progress').textContent = data.label; timeout(15); break
-        case 'running': $('progress').textContent = '실행 중'; timeout(15); break
-        case 'error': finish(data.text); break
-        case 'result': finish(data.output, data.exitCode, data.ms, data.warningLength); break
+        case 'progress': inputs.progress('Clang 준비 중 ' + data.percent + '%'); break
+        case 'start': inputs.progress(data.label); timeout(15, data.label === '컴파일 중'); break
+        case 'running': inputs.progress('실행 중'); timeout(15); break
+        case 'error': fail(data.text, data.preparing); break
+        case 'result': finish(data); break
       }
     }
-    worker.postMessage(snapshot())
-  } catch (e) { finish(e.message) }
+    worker.postMessage({ lang, code: view.state.doc.toString(), ...options(), input: queue[0].input })
+  } catch (e) { fail(e.message, true) }
 }
-$('run').onclick = run
+$('run').onclick = () => run()
 
 function applySettings() {
   document.documentElement.dataset.theme = settings.theme
@@ -325,13 +325,13 @@ $('settings').onclick = () => {
   }
 }
 document.addEventListener('keydown', e => {
-  if (document.querySelector('dialog[open]')) return
+  if (e.defaultPrevented || document.querySelector('dialog[open]')) return
   if (e.key === 'Escape') {
     if (worker) stop()
     else if (document.body.classList.contains('expanded')) $('expand').click()
   }
   if (!(e.ctrlKey || e.metaKey) || e.repeat) return
-  if (e.key === 'Enter') { e.preventDefault(); if (!worker) run() }
+  if (e.key === 'Enter') { e.preventDefault(); if (!worker) run(e.shiftKey) }
   if (e.key.toLowerCase() === 's') { e.preventDefault(); download() }
 }, true)
 
@@ -372,9 +372,8 @@ function splitter(id, property, initial, min, max) {
     e.preventDefault()
   }
 }
-splitter('vertical', '--left', 62.75, 36, 80)
-splitter('horizontal', '--top', 33, 18, 74)
-runButton(false)
+splitter('vertical', '--left', 58, 36, 80)
+splitter('horizontal', '--top', 35, 22, 74)
 applySettings()
 openPage()
 if (!compact.matches && matchMedia('(pointer: fine)').matches) view.focus()

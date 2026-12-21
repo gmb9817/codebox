@@ -1,4 +1,8 @@
 const paths = {
+  plus: '<path d="M5 12h14M12 5v14"/>',
+  success: '<circle cx="12" cy="12" r="10"/><path d="m7.5 12 3 3 6-6"/>',
+  failed: '<circle cx="12" cy="12" r="10"/><path d="M12 7v6m0 4v.1"/>',
+  waiting: '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>',
   gear: '<circle cx="12" cy="12" r="3.3"/><path d="M10 2h4l.7 2.6 2.3 1.3 2.6-.7 2 3.6-1.9 1.9v2.6l1.9 1.9-2 3.6-2.6-.7-2.3 1.3L14 22h-4l-.7-2.6L7 18.1l-2.6.7-2-3.6 1.9-1.9v-2.6L2.4 8.8l2-3.6 2.6.7 2.3-1.3z"/>',
   code: '<path d="m6 7-5 5 5 5m12-10 5 5-5 5M14 4l-4 16"/>',
   panel: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16m7-11-3 3 3 3"/>',

@@ -25,10 +25,24 @@ async function prepareClang(base) {
   })
   // Clang normally fetches the linker only when compilation starts.
   await tools.runtime.getModule(tools.runtime.assetUrls.lld)
-  return data => clang(data, tools, CLANG_DRIVER_DEFAULT_ARGS, compilerDiagnostics)
+  // A worker handles one source snapshot. Each input gets a fresh WASI instance.
+  let artifact, warnings
+  return async data => {
+    if (!artifact) {
+      artifact = await compile(data, tools, CLANG_DRIVER_DEFAULT_ARGS, compilerDiagnostics)
+      if (!artifact) return null
+      warnings = output
+    } else {
+      start()
+      write(warnings)
+    }
+    warningLength = warnings.length
+    postMessage({ type: 'running' })
+    return executeClang(tools, artifact, data.input)
+  }
 }
 
-async function clang({ lang, code, input, ...options }, tools, flags, diagnosticsFor) {
+async function compile({ lang, code, ...options }, tools, flags, diagnosticsFor) {
   start('컴파일 중')
   const { result, raw, error } = await tools.captureCompilerOutput(() =>
     tools.runtime.compileArtifact(code, {
@@ -42,9 +56,10 @@ async function clang({ lang, code, input, ...options }, tools, flags, diagnostic
     if (!output) throw error
     return null
   }
-  // Successful Clang diagnostics precede all program output, including stderr.
-  warningLength = output.length
-  postMessage({ type: 'running' })
+  return result
+}
+
+async function executeClang(tools, result, input) {
   const run = await tools.execute(result, {
     args: [], stdout: write, stderr: write,
     stdin: () => {
@@ -123,6 +138,14 @@ async function javascript({ lang, code, input }, engine) {
     code = result.outputText
   }
   const vm = engine.newContext()
+  try {
+    return executeJavascript(vm, code, input, lang)
+  } finally {
+    vm.dispose()
+  }
+}
+
+function executeJavascript(vm, code, input, lang) {
   vm.runtime.setMemoryLimit(64 * 1024 * 1024)
   const expose = (name, handle) => {
     vm.setProp(vm.global, name, handle)
@@ -143,9 +166,11 @@ async function javascript({ lang, code, input }, engine) {
   const result = vm.evalCode(code, 'main.' + lang)
   if (result.error) {
     const err = vm.dump(result.error)
+    result.error.dispose()
     write(err?.name ? err.name + ': ' + err.message + '\n' + (err.stack || '') : String(err))
     return 1
   }
+  result.value.dispose()
   vm.unwrapResult(vm.runtime.executePendingJobs())
   return 0
 }
@@ -162,10 +187,12 @@ self.onmessage = async ({ data }) => {
       postMessage({ type: 'ready' })
       return
     }
+    output = ''
+    warningLength = 0
     const run = await prepared
     const exitCode = await run(data)
     postMessage({ type: 'result', output, warningLength, exitCode, ms: Math.round(performance.now() - started) })
   } catch (err) {
-    postMessage({ type: 'error', text: output + (err.message || String(err)) })
+    postMessage({ type: 'error', text: output + (err.message || String(err)), preparing: data.type === 'prepare' })
   }
 }

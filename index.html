@@ -51,7 +51,14 @@
       <section id="source" aria-label="코드 편집기">
         <div class="bar">
           <h2><button id="codeTools" data-icon="code" aria-haspopup="dialog" title="코드 도구">code</button></h2>
-          <button id="run" class="primary" data-icon="play"><span>실행</span></button>
+          <div class="runGroup">
+            <button id="run" class="primary" data-icon="play"><span>실행</span></button>
+            <button id="mode" class="primary" data-icon="down" aria-label="실행 범위 선택" aria-expanded="false" aria-controls="choices" hidden></button>
+            <div id="choices" hidden>
+              <button id="all">전체 실행</button>
+              <button id="single">현재 입력만 실행</button>
+            </div>
+          </div>
         </div>
         <div id="editor"></div>
         <div id="position">
@@ -65,16 +72,21 @@
           <div class="bar">
             <h2><span data-icon="input"></span>표준 입력 <small>stdin</small></h2>
             <div class="actions">
+              <button id="duplicate" data-icon="copy" aria-label="현재 입력 복제"></button>
               <button id="clearInput" data-icon="trash" aria-label="입력 지우기"></button>
               <button id="fold" data-icon="up" aria-label="입력 접기" aria-expanded="true" aria-controls="stdin"></button>
             </div>
+          </div>
+          <div id="tabbar">
+            <div id="tabs" role="tablist" aria-label="입력 목록"></div>
+            <button id="add" data-icon="plus" aria-label="입력 추가"></button>
           </div>
           <textarea id="stdin" aria-label="표준 입력" placeholder="프로그램에 전달할 값을 입력하세요" spellcheck="false" autocapitalize="off"></textarea>
         </section>
         <div class="split" id="horizontal" role="separator" tabindex="0" aria-orientation="horizontal" aria-label="입력 높이"></div>
         <section id="output" aria-label="실행 결과">
           <div class="bar">
-            <h2><span data-icon="terminal"></span>실행 결과</h2>
+            <h2><span data-icon="terminal"></span>실행 결과 <small id="total" role="status" hidden></small></h2>
             <div class="actions">
               <button id="copyOut" data-icon="copy" aria-label="결과 복사" disabled></button>
               <button id="clearOut" data-icon="trash" aria-label="결과 지우기" disabled></button>
@@ -99,6 +111,7 @@
             <p>코드를 실행하면 결과가 여기에 표시됩니다</p>
           </div>
           <div id="busy" role="status" hidden><span class="spinner"></span><span id="progress"></span></div>
+          <div id="list" hidden></div>
           <pre id="log" tabindex="0" hidden></pre>
           <div id="result" role="status" hidden></div>
         </section>

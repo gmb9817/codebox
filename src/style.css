@@ -9,6 +9,7 @@
   --field:#25272b; --border:#3c3f45; --label:#b7bcc4; --option:#d0d3d8;
   --button:#b5c7dc; --button-text:#1c2735; --danger:#ff9da4;
   --warning:#ff6251;
+  --marked:#293039; --ok:#a0c9b0;
   --pink:#e0a5bd; --green:#b2ccaa; --blue:#a6c4e3; --cyan:#9fc6cf;
   --orange:#e9b995; --purple:#cab3e1;
   --mono:Jet,Consolas,'Malgun Gothic',monospace;
@@ -22,6 +23,7 @@
   --field:#fff; --border:#c5ccd4; --label:#435062; --option:#38475b;
   --button:#3e5c80; --button-text:white; --danger:#ae3046;
   --warning:#bc3226;
+  --marked:#eaf2fc; --ok:#337050;
   --pink:#a31e57; --green:#267140; --blue:#0c57a6; --cyan:#08547d;
   --orange:#a0440c; --purple:#7044af;
 }
@@ -83,11 +85,11 @@ input[type=checkbox]{margin:0;width:16px;height:16px;accent-color:var(--button)}
 input:disabled{opacity:.55;cursor:default}
 
 #workspace,#io{display:grid;min-width:0;min-height:0}
-#workspace{flex:1;grid-template-columns:min(var(--left),100% - 276px) 16px minmax(0,1fr);grid-template-rows:100%}
-#io{grid-template-rows:var(--top) 16px minmax(0,1fr)}
+#workspace{flex:1;grid-template-columns:min(var(--left),100% - 332px) 16px minmax(0,1fr);grid-template-rows:100%}
+#io{grid-template-rows:clamp(164px,var(--top),100% - 158px) 16px minmax(0,1fr)}
 #io.folded{grid-template-rows:50px 16px minmax(0,1fr)}
 .folded #horizontal{visibility:hidden}
-.folded #stdin,.folded #clearInput,.expanded aside,.expanded #io,.expanded #vertical{display:none}
+.folded #stdin,.folded #clearInput,.folded #duplicate,.folded #tabbar,.expanded aside,.expanded #io,.expanded #vertical{display:none}
 .expanded #workspace{grid-template-columns:100%}
 section{min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:9px}
 .bar{height:48px;flex:none;justify-content:space-between;padding:0 11px 0 18px;background:var(--bar);border-bottom:1px solid var(--line)}
@@ -99,6 +101,12 @@ section{min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hid
 #run{width:88px;height:32px;gap:7px;line-height:1}
 #run svg{width:15px;height:15px}
 #run.stop{--button:#e6a6a9;--button-text:#381419}
+.runGroup{position:relative;display:flex}
+.runGroup:has(#mode:not([hidden])) #run{width:auto;border-radius:6px 0 0 6px;padding-inline:14px}
+#mode{height:32px;width:32px;border-radius:0 6px 6px 0;border-left:1px solid #8196ae;padding:0}
+#mode svg{color:var(--button-text);stroke-width:2.2}
+#choices{position:absolute;right:0;top:38px;z-index:10;padding:5px;border-radius:7px;background:var(--bar);border:1px solid var(--border);box-shadow:0 6px 18px #0003}
+#choices button{display:flex;justify-content:flex-start;color:var(--text);padding:0 13px;width:100%}
 .split{display:grid;place-items:center;cursor:col-resize;touch-action:none}
 .split:before{content:'';height:32px;width:4px;border-radius:2px;background:var(--line)}
 #horizontal{cursor:row-resize}
@@ -134,7 +142,37 @@ section{min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hid
 #idleBox{width:154px;height:108px;flex:0 1 auto;min-height:0;color:#91a4b9;opacity:.87}
 #result{display:flex;align-items:center;color:var(--accent);font:12px var(--mono);white-space:pre-wrap}
 .error #result,.error #log{color:var(--danger)}
-#log .warnings{color:var(--warning)}
+#log .warnings,.answer .warnings{color:var(--warning)}
+#input,#output{container-type:inline-size}
+#tabbar{display:flex;align-items:center;flex:none;padding:0 9px;border-bottom:1px solid var(--line);gap:3px}
+#tabs{display:flex;overflow-x:auto;scrollbar-width:thin}
+#tabs button{font-weight:550;flex:none;position:relative;border-radius:0;min-width:78px;height:42px;font-size:13px;padding:0 14px}
+#tabs button[aria-selected=true]{color:var(--accent);font-weight:700}
+#tabs button[aria-selected=true]:after{content:'';position:absolute;inset:auto 6px 0;height:2px;background:var(--accent)}
+#add{flex:none}
+#list{overflow-y:auto;flex:1;min-height:0}
+.caseRow{border-bottom:1px solid var(--line);position:relative}
+.caseRow.current{background:var(--marked);box-shadow:inset 3px 0 0 var(--accent)}
+.caseRow:hover{background:var(--soft)}
+.showCase{height:auto;text-align:left;display:block;color:var(--text);width:100%;padding:17px 18px 20px;border-radius:0}
+.showCase:hover:not(:disabled){background:transparent}
+.caption{display:flex;align-items:center;gap:8px;font-weight:650;font-size:13px;padding-right:31px;min-height:20px}
+.caption svg{width:17px;height:17px;color:var(--ok)}
+.caption small{margin-left:auto;font-weight:400}
+.current .caption{color:var(--accent)}
+.bad .caption svg,.bad .answer,.bad .caption small{color:var(--danger)}
+.answer{display:block;font:var(--size)/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0 25px;user-select:text;cursor:text}
+.rerun{position:absolute;right:10px;top:10px}
+.rerun svg{width:16px;height:16px}
+.pending .answer,.answer.muted{font:13px/1.85 Inter,sans-serif;color:var(--muted)}
+.pending .caption svg{color:var(--muted)}
+@container (max-width:360px){
+  .bar{padding-inline:12px 5px}
+  .actions{gap:0}
+  #tabs button{min-width:68px;padding:0 10px}
+  .showCase{padding:14px 12px}
+  .rerun{right:4px;top:7px}
+}
 .spinner{height:25px;width:25px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
@@ -150,6 +188,7 @@ dialog::backdrop{background:#05070a99}
 #content select{appearance:auto;width:110px}
 #content p{color:var(--icon)}
 #toast{position:fixed;bottom:48px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--panel);padding:10px 18px;border-radius:8px;font-weight:600;text-align:center;z-index:10}
+#toast button{margin-left:10px;color:inherit;font-weight:700;height:28px;text-decoration:underline}
 @media(max-width:960px){
   main{flex-direction:column;padding:8px 12px 12px;gap:8px;min-height:550px}
   aside,aside:has(#options[hidden]){width:100%;padding:0;max-height:40dvh;flex:none}
@@ -180,9 +219,11 @@ dialog::backdrop{background:#05070a99}
   .split{display:none}
   #source{height:clamp(310px,54dvh,620px)}
   .expanded #source{height:calc(100dvh - 18px)}
-  #input{height:152px}
+  #input{height:195px}
   .folded #input{height:46px}
   #output{height:clamp(225px,32dvh,360px)}
+  #output:has(#list:not([hidden])){height:auto;min-height:230px;max-height:75dvh}
+  #list{flex:auto}
   .bar{height:44px;padding-inline:12px 6px}
   #position{padding:0 10px;gap:12px;font-size:11px}
   #position:has(#status:not(:empty)) #indent{display:none}
