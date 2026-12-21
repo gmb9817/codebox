@@ -18,6 +18,7 @@ test('loads all runtimes before Run and reuses a pending download', async ({ pag
     expect(requests.some(path => /\/typescript-.*\.js$/.test(path))).toBe(true)
     await expect(page.locator('#empty')).toBeVisible()
     await page.selectOption('#lang', 'py')
+    await page.getByRole('button', { name: '예제 불러오기' }).click()
     await page.fill('#stdin', '3\n4 2 1')
     await page.click('#run')
     await expect(page.locator('#busy')).toBeVisible()

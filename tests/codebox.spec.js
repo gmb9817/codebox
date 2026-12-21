@@ -20,6 +20,9 @@ for (const lang of ['cpp','c','py','js','ts']) {
       if (!req.url().startsWith('http://127.0.0.1:4173/codebox/')) remote.push(req.url())
     })
     await page.selectOption('#lang', lang)
+    await expect(page.locator('.cm-content')).toHaveText('')
+    await expect(page.locator('#stdin')).toHaveValue('')
+    await page.getByRole('button', { name: '예제 불러오기' }).click()
     await page.fill('#stdin', '4\n8 1 4 3')
     await execute(page)
     await expect(page.locator('#log')).toHaveText(lang === 'c' ? 'Sum: 16' : 'Sorted: 1 3 4 8')
@@ -33,6 +36,24 @@ async function edit(page, code) {
   await page.keyboard.press('Control+a')
   await page.keyboard.insertText(code)
 }
+
+test('blank first visit, explicit examples and saved drafts', async ({ page }) => {
+  const editor = page.locator('.cm-content')
+  await expect(editor).toHaveText('')
+  await expect(page.locator('#stdin')).toHaveValue('')
+  await page.click('#reset')
+  await page.reload()
+  await expect(editor).toContainText('#include')
+  await edit(page, 'int main() {}')
+  await page.fill('#stdin', 'test')
+  await page.click('#reset')
+  await page.click('#close')
+  await page.selectOption('#lang', 'py')
+  await expect(editor).toHaveText('')
+  await page.selectOption('#lang', 'cpp')
+  await expect(editor).toHaveText('int main() {}')
+  await expect(page.locator('#stdin')).toHaveValue('test')
+})
 
 test('compiler diagnostics', async ({ page }) => {
   await edit(page, 'int main() { return 0 }')

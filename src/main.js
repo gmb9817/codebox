@@ -85,7 +85,7 @@ function snapshot() {
   return { lang, code: view.state.doc.toString(), input: $('stdin').value, ...options() }
 }
 function persist() {
-  if (!shared) save(lang, snapshot())
+  if (!shared) save(lang, { ...snapshot(), draft: true })
 }
 function updateCursor(changed = false) {
   const pos = view.state.selection.main.head
@@ -93,11 +93,19 @@ function updateCursor(changed = false) {
   $('cursor').textContent = 'Ln ' + line.number + ', Col ' + (pos - line.from + 1)
   if (changed) persist()
 }
-function load(key, data = read(key)) {
+function savedDraft(key) {
+  const data = read(key)
+  // Older versions also saved the untouched example when only compiler options changed.
+  if (data && !data.draft && data.code === examples[key].code && data.input === sampleInput) {
+    return { ...data, code: '', input: '' }
+  }
+  return data
+}
+function load(key, data = savedDraft(key)) {
   if (worker) stop()
   view?.destroy()
   lang = key
-  const { name, engine, standards, code } = examples[key]
+  const { name, engine, standards } = examples[key]
   if (!shared) save('language', lang)
   $('lang').value = lang
   $('compilerLabel').textContent = standards ? '컴파일러' : '실행 환경'
@@ -115,10 +123,10 @@ function load(key, data = read(key)) {
   } else standard.add(new Option(engine, ''))
   standard.disabled = !standards
   $('filename').textContent = 'main.' + lang
-  $('stdin').value = data?.input ?? sampleInput
+  $('stdin').value = data?.input ?? ''
   updateInputLines()
   updateCommand()
-  view = createEditor($('editor'), lang, data?.code ?? code, settings, updateCursor)
+  view = createEditor($('editor'), lang, data?.code ?? '', settings, updateCursor)
   updateCursor()
   clearOutput()
 }
@@ -140,8 +148,13 @@ $('clearInput').onclick = () => {
   persist()
 }
 $('reset').onclick = () => {
-  dialog('예제 코드로 초기화', '<p>현재 언어의 코드와 표준 입력을 처음 예제로 바꿀까요?</p><button class="primary" id="confirm">초기화</button>')
-  $('confirm').onclick = () => { load(lang, null); persist(); $('dialog').close() }
+  function loadExample() {
+    load(lang, { ...options(), code: examples[lang].code, input: sampleInput })
+    persist()
+  }
+  if (!view.state.doc.length && !$('stdin').value) return loadExample()
+  dialog('예제 불러오기', '<p>현재 코드와 표준 입력을 예제로 바꿀까요?</p><button class="primary" id="confirm">예제 불러오기</button>')
+  $('confirm').onclick = () => { loadExample(); $('dialog').close() }
 }
 function download() {
   const link = document.createElement('a')
