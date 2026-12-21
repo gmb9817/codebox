@@ -38,6 +38,38 @@ async function edit(page, code) {
   await page.keyboard.insertText(code)
 }
 
+test('partial selections remain visible on the active line in both themes', async ({ page }) => {
+  await edit(page, 'int answer = 42;\nreturn answer;')
+  await page.evaluate(() => document.fonts.ready)
+  const line = page.locator('.cm-activeLine')
+  const marks = page.locator('.cm-selectionBackground')
+  const selection = () => page.evaluate(() => window.getSelection().toString())
+  for (const theme of ['dark', 'light']) {
+    if (theme === 'light') {
+      await page.click('#codeTools')
+      await page.click('#settings')
+      await page.selectOption('#theme', theme)
+      await page.click('#close')
+    }
+    const token = await page.getByText('42', { exact: true }).boundingBox()
+    const y = token.y + token.height / 2
+    await page.mouse.move(token.x + 1, y)
+    await page.mouse.down()
+    await page.mouse.move(token.x + token.width - 1, y, { steps: 6 })
+    await page.mouse.up()
+    await expect.poll(selection).toBe('42')
+    await expect(marks.first()).toBeVisible()
+    await expect(line).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowRight')
+    await expect.poll(selection).toBe('42;\nr')
+    await expect(marks.nth(1)).toBeVisible()
+    await expect(line).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await page.keyboard.press('ArrowRight')
+    await expect(marks).toHaveCount(0)
+    await expect(line).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  }
+})
+
 test('blank first visit, explicit examples and saved drafts', async ({ page }) => {
   const editor = page.locator('.cm-content')
   await expect(editor).toHaveText('')

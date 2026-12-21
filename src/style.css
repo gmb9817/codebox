@@ -5,7 +5,7 @@
   color-scheme:dark;
   --bg:#18191b; --panel:#202124; --bar:#282a2e; --line:#393c41;
   --text:#ececee; --muted:#a2a7b0; --icon:#afb4bd; --soft:#32353a;
-  --accent:#a3b5c9; --active:#292c31; --selection:#40526a;
+  --accent:#a3b5c9; --active:#292c31; --selection:#365a80;
   --field:#25272b; --border:#3c3f45; --label:#b7bcc4; --option:#d0d3d8;
   --button:#b5c7dc; --button-text:#1c2735; --danger:#ff9da4;
   --pink:#e0a5bd; --green:#b2ccaa; --blue:#a6c4e3; --cyan:#9fc6cf;
@@ -17,7 +17,7 @@
   color-scheme:light;
   --bg:#ebeff3; --panel:#fff; --bar:#f5f7f9; --line:#cbd2dc;
   --text:#20252f; --muted:#586376; --icon:#515e71; --soft:#e5ebf1;
-  --accent:#405e82; --active:#eff5fb; --selection:#c5defc;
+  --accent:#405e82; --active:#eff5fb; --selection:#aed1f8;
   --field:#fff; --border:#c5ccd4; --label:#435062; --option:#38475b;
   --button:#3e5c80; --button-text:white; --danger:#ae3046;
   --pink:#a31e57; --green:#267140; --blue:#0c57a6; --cyan:#08547d;
@@ -112,8 +112,11 @@ section{min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hid
 #editor .cm-gutters{border:0;background:var(--panel);color:var(--muted);font-size:calc(var(--size) - 1px);line-height:calc(var(--size) * 1.7)}
 #editor .cm-lineNumbers .cm-gutterElement{min-width:36px;padding:0 14px 0 9px}
 #editor .cm-activeLine,#editor .cm-activeLineGutter{background:var(--active)}
+/* CodeMirror draws selections behind the line, including the line at the drag endpoint. */
+#editor .cm-scroller:has(.cm-selectionBackground) .cm-activeLine{background:transparent}
 #editor .cm-activeLineGutter{color:var(--icon)}
-#editor .cm-selectionBackground,#editor .cm-focused .cm-selectionBackground,#editor .cm-content ::selection,::selection{background:var(--selection)}
+#editor .cm-selectionBackground,::selection{background:var(--selection)}
+#editor .cm-selectionMatch{background:color-mix(in srgb,var(--accent) 18%,transparent);outline:1px solid var(--accent)}
 #editor .cm-cursor{border-left:1.5px solid var(--button)}
 #editor .cm-panels{background:var(--bar);color:var(--text);border-color:var(--line)}
 #editor .cm-button{display:inline-block;background:var(--soft);color:var(--text);height:auto}
