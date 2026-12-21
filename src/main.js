@@ -30,11 +30,16 @@ function dialog(title, html) {
 }
 $('close').onclick = () => $('dialog').close()
 $('dialog').onclick = e => { if (e.target === $('dialog')) $('dialog').close() }
+$('codeTools').onclick = () => $('tools').showModal()
+$('tools').addEventListener('click', e => {
+  if (e.target === $('tools') || e.target.closest('button')) $('tools').close()
+}, true)
 
 const settings = {
-  theme: 'light', indent: 4, size: 14, numbers: true,
+  indent: 4, size: 15, numbers: true,
   wrap: matchMedia('(max-width: 820px)').matches,
   ...read('settings'),
+  theme: read('appearance') ?? 'dark',
 }
 let lang, view, worker, timer, shared
 const warm = new Map()
@@ -79,7 +84,7 @@ function updateCommand() {
   if ($('strict').disabled) $('strict').checked = false
   const driver = { cpp: 'clang++', c: 'clang', py: 'python3', js: 'qjs', ts: 'TypeScript → QuickJS' }[lang]
   const args = examples[lang].standards ? ['--target=wasm32-wasi', ...compileFlags(options())] : []
-  $('command').textContent = [driver, ...args, $('filename').textContent].join(' ')
+  $('command').textContent = [driver, ...args, 'main.' + lang].join(' ')
 }
 function snapshot() {
   return { lang, code: view.state.doc.toString(), input: $('stdin').value, ...options() }
@@ -108,8 +113,12 @@ function load(key, data = savedDraft(key)) {
   const { name, engine, standards } = examples[key]
   if (!shared) save('language', lang)
   $('lang').value = lang
+  document.querySelector('.sideTop h2').dataset.language = name
+  $('badge').textContent = { cpp: 'C⁺⁺', c: 'C', py: 'Py', js: 'JS', ts: 'TS' }[lang]
+  $('engineName').textContent = engine
   $('compilerLabel').textContent = standards ? '컴파일러' : '실행 환경'
   $('compilerOptions').hidden = !standards
+  $('standardField').hidden = !standards
   $('warnings').checked = data?.warnings ?? true
   $('optimize').checked = data?.optimize ?? false
   $('strict').checked = data?.strict ?? false
@@ -117,14 +126,11 @@ function load(key, data = savedDraft(key)) {
   standard.replaceChildren()
   if (standards) {
     for (const ver of standards) {
-      standard.add(new Option(engine + ' · ' + name + ver, (lang === 'cpp' ? 'gnu++' : 'gnu') + ver))
+      standard.add(new Option(name + ver + ' (GNU)', (lang === 'cpp' ? 'gnu++' : 'gnu') + ver))
     }
     if ([...standard.options].some(o => o.value === data?.standard)) standard.value = data.standard
-  } else standard.add(new Option(engine, ''))
-  standard.disabled = !standards
-  $('filename').textContent = 'main.' + lang
+  }
   $('stdin').value = data?.input ?? ''
-  updateInputLines()
   updateCommand()
   view = createEditor($('editor'), lang, data?.code ?? '', settings, updateCursor)
   updateCursor()
@@ -134,16 +140,9 @@ $('lang').onchange = () => { shared = false; removeShare(); load($('lang').value
 for (const id of ['standard', 'warnings', 'optimize', 'strict']) {
   $(id).onchange = () => { updateCommand(); persist() }
 }
-function updateInputLines() {
-  const count = $('stdin').value.split('\n').length
-  $('inputLines').textContent = Array.from({ length: count }, (_, i) => i + 1).join('\n')
-  $('inputLines').scrollTop = $('stdin').scrollTop
-}
-$('stdin').onscroll = () => { $('inputLines').scrollTop = $('stdin').scrollTop }
-$('stdin').oninput = () => { updateInputLines(); persist() }
+$('stdin').oninput = persist
 $('clearInput').onclick = () => {
   $('stdin').value = ''
-  updateInputLines()
   $('stdin').focus()
   persist()
 }
@@ -159,7 +158,7 @@ $('reset').onclick = () => {
 function download() {
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([snapshot().code], { type: 'text/plain' }))
-  link.download = $('filename').textContent
+  link.download = 'main.' + lang
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
@@ -193,7 +192,7 @@ $('share').onclick = () => {
 }
 function removeShare() {
   if (location.hash) history.replaceState(null, '', location.pathname + location.search)
-  $('status').textContent = '브라우저에서 실행'
+  $('status').textContent = ''
 }
 function openPage() {
   shared = false
@@ -225,7 +224,6 @@ $('clearOut').onclick = clearOutput
 function runButton(busy) {
   $('run').classList.toggle('stop', busy)
   $('run').querySelector('span').textContent = busy ? '중지' : '실행'
-  $('run').querySelector('kbd').textContent = busy ? 'Esc' : mod + ' + Enter'
   icon($('run'), busy ? 'stop' : 'play')
 }
 function finish(output = '', exitCode = 1, ms) {
@@ -256,7 +254,6 @@ function run() {
   $('empty').hidden = true
   $('busy').hidden = false
   $('progress').textContent = examples[lang].engine + ' 준비 중'
-  $('controls').scrollIntoView({ block: 'nearest' })
   $('output').scrollIntoView({ block: 'nearest' })
   runButton(true)
   timeout(120)
@@ -282,54 +279,47 @@ function applySettings() {
   document.documentElement.dataset.theme = settings.theme
   document.documentElement.style.setProperty('--size', settings.size + 'px')
   $('indent').textContent = '공백 ' + settings.indent + '칸'
-  $('numbers').checked = settings.numbers
-  $('lineWrap').checked = settings.wrap
-  $('inputLines').hidden = !settings.numbers
-  const dark = settings.theme === 'dark'
-  icon($('theme'), dark ? 'sun' : 'moon', dark ? '라이트 모드' : '다크 모드')
   if (view) configure(view, settings)
 }
-$('theme').onclick = () => {
-  settings.theme = settings.theme === 'dark' ? 'light' : 'dark'
-  applySettings()
-  save('settings', settings)
+const compact = matchMedia('(max-width: 960px)')
+function setSidebar(open) {
+  $('options').hidden = !open
+  const toggle = $('toggleOptions')
+  toggle.setAttribute('aria-expanded', String(open))
+  toggle.ariaLabel = open ? '실행 환경 접기' : '실행 환경 펼치기'
+  toggle.title = toggle.ariaLabel
 }
-$('numbers').onchange = $('lineWrap').onchange = () => {
-  settings.numbers = $('numbers').checked
-  settings.wrap = $('lineWrap').checked
-  applySettings()
-  save('settings', settings)
-}
-$('toggleOptions').onclick = () => {
-  const visible = $('options').classList.toggle('visible')
-  $('toggleOptions').setAttribute('aria-expanded', String(visible))
-}
-$('editorSettings').onclick = () => $('settings').click()
+setSidebar(!compact.matches)
+compact.addEventListener('change', () => setSidebar(!compact.matches))
+$('toggleOptions').onclick = () => setSidebar($('options').hidden)
 $('settings').onclick = () => {
   dialog('편집기 설정', [
+    '<label>테마<select id="theme"><option value="dark">다크</option><option value="light">라이트</option></select></label>',
     '<label>글자 크기<select id="size">' + [12,13,14,15,16,17,18,20,22,24].map(n => '<option value="' + n + '">' + n + ' px</option>').join('') + '</select></label>',
     '<label>들여쓰기<select id="spaces"><option value="2">공백 2칸</option><option value="4">공백 4칸</option><option value="8">공백 8칸</option></select></label>',
+    '<label>줄 번호<input id="numbers" type="checkbox"></label>',
     '<label>자동 줄 바꿈<input id="wrap" type="checkbox"></label>',
     '<p>코드와 입력은 이 브라우저에 자동 저장됩니다. 실행 환경은 WebAssembly이며, 컴파일과 실행 시간은 각각 최대 15초입니다.</p>',
     '<a href="./licenses.txt" target="_blank" rel="noopener">오픈 소스 라이선스</a>',
   ].join(''))
+  $('theme').value = settings.theme
+  $('numbers').checked = settings.numbers
   $('size').value = settings.size
   $('spaces').value = settings.indent
   $('wrap').checked = settings.wrap
-  for (const id of ['size','spaces','wrap']) $(id).onchange = () => {
+  for (const id of ['theme','size','spaces','numbers','wrap']) $(id).onchange = () => {
+    settings.theme = $('theme').value
+    settings.numbers = $('numbers').checked
     settings.size = Number($('size').value)
     settings.indent = Number($('spaces').value)
     settings.wrap = $('wrap').checked
     applySettings()
+    save('appearance', settings.theme)
     save('settings', settings)
   }
 }
-$('keys').onclick = () => dialog('단축키', [
-  ['실행', mod + ' + Enter'], ['실행 중지 / 확대 해제', 'Esc'], ['파일 다운로드', mod + ' + S'],
-  ['코드 찾기', mod + ' + F'], ['실행 취소', mod + ' + Z'], ['편집기에서 포커스 이동', 'Esc → Tab'],
-].map(([label, key]) => '<div class="shortcut">' + label + '<kbd>' + key + '</kbd></div>').join(''))
 document.addEventListener('keydown', e => {
-  if ($('dialog').open) return
+  if (document.querySelector('dialog[open]')) return
   if (e.key === 'Escape') {
     if (worker) stop()
     else if (document.body.classList.contains('expanded')) $('expand').click()
@@ -341,21 +331,23 @@ document.addEventListener('keydown', e => {
 
 $('expand').onclick = () => {
   const expanded = document.body.classList.toggle('expanded')
-  icon($('expand'), expanded ? 'shrink' : 'expand', expanded ? '확대 해제' : '편집기 확대')
+  $('expand').textContent = expanded ? '확대 해제' : '편집기 확대'
+  icon($('expand'), expanded ? 'shrink' : 'expand')
+  view.focus()
 }
 $('fold').onclick = () => {
   const folded = $('io').classList.toggle('folded')
   $('fold').setAttribute('aria-expanded', String(!folded))
-  icon($('fold'), folded ? 'left' : 'right', folded ? '입력 펼치기' : '입력 접기')
+  icon($('fold'), folded ? 'down' : 'up', folded ? '입력 펼치기' : '입력 접기')
 }
 function splitter(id, property, initial, min, max) {
   const node = $(id)
   const across = id === 'vertical'
   let value = initial
   function set(n) {
-    value = Math.min(max, Math.max(min, Math.round(n)))
+    value = Math.min(max, Math.max(min, n))
     node.parentElement.style.setProperty(property, value + '%')
-    node.setAttribute('aria-valuenow', value)
+    node.setAttribute('aria-valuenow', Math.round(value))
   }
   node.setAttribute('aria-valuemin', min)
   node.setAttribute('aria-valuemax', max)
@@ -374,8 +366,9 @@ function splitter(id, property, initial, min, max) {
     e.preventDefault()
   }
 }
-splitter('vertical', '--left', 76, 45, 85)
-splitter('horizontal', '--top', 70, 35, 85)
+splitter('vertical', '--left', 62.75, 36, 80)
+splitter('horizontal', '--top', 33, 18, 74)
 runButton(false)
 applySettings()
 openPage()
+if (!compact.matches && matchMedia('(pointer: fine)').matches) view.focus()
